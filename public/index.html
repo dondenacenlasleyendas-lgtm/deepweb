@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DeepWeb Navigator Web</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; }
+        .card { background-color: #1e293b; transition: transform 0.2s; }
+        .card:hover { transform: translateY(-4px); }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-12 gap-4">
+            <div>
+                <h1 class="text-4xl font-bold text-blue-400">DeepWeb Navigator</h1>
+                <p class="text-slate-400">Directorio y herramientas para navegación anónima</p>
+            </div>
+            <div class="flex gap-2">
+                <span id="proxy-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-red-900 text-red-200">
+                    Tor No Detectado
+                </span>
+            </div>
+        </header>
+
+        <!-- Search Section -->
+        <div class="mb-8">
+            <input type="text" id="search" placeholder="Buscar en el directorio o en la Deep Web..."
+                   class="w-full p-4 rounded-lg bg-slate-800 border border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 text-white">
+
+            <div id="external-search" class="mt-4 hidden">
+                <p class="text-xs text-slate-500 mb-2 uppercase font-bold tracking-wider">Motores de búsqueda .onion:</p>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="searchOnion('DuckDuckGo')" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded text-sm font-medium transition">Buscar en DuckDuckGo</button>
+                    <button onclick="searchOnion('Torch')" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded text-sm font-medium transition">Torch</button>
+                    <button onclick="searchOnion('Ahmia')" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded text-sm font-medium transition">Ahmia</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Directory -->
+        <div id="directory" class="space-y-8">
+            <!-- Content will be injected by JS -->
+        </div>
+
+        <footer class="mt-16 pt-8 border-t border-slate-800 text-center text-slate-500 text-sm">
+            <p>⚠️ Importante: Para acceder a los enlaces .onion, debes usar el <a href="https://www.torproject.org/" class="text-blue-400 hover:underline">Tor Browser</a> o configurar un proxy local.</p>
+        </footer>
+    </div>
+
+    <script>
+        const links = [
+            { name: "Tor Check", url: "https://check.torproject.org/", desc: "Verifica si estás conectado a la red Tor.", cat: "Tools" },
+            { name: "DuckDuckGo Onion", url: "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfima3t6bcqnpx6ad.onion/", desc: "Buscador privado sin rastreo.", cat: "Search" },
+            { name: "Torch", url: "http://xmh57jrknzkhv6y3ls3ubcy6nelfq7icnhtdz2ouda4c7qoeve4cc4yd.onion/", desc: "Uno de los buscadores más antiguos y grandes.", cat: "Search" },
+            { name: "Ahmia", url: "http://juhanur2ikgrzgejnq2drubuz43ibzsurznb3y3n5q3gmcy3ovbbaid.onion/", desc: "Buscador que filtra contenido abusivo.", cat: "Search" },
+            { name: "The Hidden Wiki", url: "http://zqktlwiu7jtvo6g9.onion/wiki/Main_Page", desc: "El directorio más famoso de la Deep Web.", cat: "Directory" },
+            { name: "Imperial Library", url: "http://xfmro77i3lixucja.onion/", desc: "Repositorio masivo de libros digitales.", cat: "Library" },
+            { name: "Exploit Database", url: "http://exploitdb.onion/", desc: "Base de datos de exploits y vulnerabilidades.", cat: "Hacking" },
+            { name: "Hack Town", url: "http://hacktown.onion/", desc: "Foro de discusión sobre seguridad y hacking ético.", cat: "Hacking" },
+            { name: "ProtonMail", url: "https://protonmailrmez3lotccipshtotoeabms5d4thqnc2exyga4cdb34ada.onion/", desc: "Correo cifrado de alta seguridad.", cat: "Communication" }
+        ];
+
+        const searchEngines = {
+            "DuckDuckGo": "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfima3t6bcqnpx6ad.onion/?q=",
+            "Torch": "http://xmh57jrknzkhv6y3ls3ubcy6nelfq7icnhtdz2ouda4c7qoeve4cc4yd.onion/search.php?q=",
+            "Ahmia": "http://juhanur2ikgrzgejnq2drubuz43ibzsurznb3y3n5q3gmcy3ovbbaid.onion/search/?q="
+        };
+
+        const searchInput = document.getElementById('search');
+        const directoryEl = document.getElementById('directory');
+        const externalSearchEl = document.getElementById('external-search');
+
+        function render(query = '') {
+            directoryEl.innerHTML = '';
+            const filtered = links.filter(l =>
+                l.name.toLowerCase().includes(query.toLowerCase()) ||
+                l.cat.toLowerCase().includes(query.toLowerCase())
+            );
+
+            const groups = filtered.reduce((acc, l) => {
+                acc[l.cat] = acc[l.cat] || [];
+                acc[l.cat].push(l);
+                return acc;
+            }, {});
+
+            for (const cat in groups) {
+                const section = document.createElement('div');
+                section.innerHTML = `<h2 class="text-xl font-bold mb-4 text-blue-300 border-b border-slate-800 pb-2">${cat}</h2>`;
+                const grid = document.createElement('div');
+                grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+
+                groups[cat].forEach(link => {
+                    const card = document.createElement('div');
+                    card.className = 'card p-6 rounded-xl border border-slate-700 cursor-pointer';
+                    card.innerHTML = `
+                        <h3 class="font-bold text-lg text-white">${link.name}</h3>
+                        <p class="text-slate-400 text-sm mb-4">${link.desc}</p>
+                        <code class="text-xs text-blue-400 break-all">${link.url}</code>
+                    `;
+                    card.onclick = () => window.open(link.url, '_blank');
+                    grid.appendChild(card);
+                });
+                section.appendChild(grid);
+                directoryEl.appendChild(section);
+            }
+
+            externalSearchEl.classList.toggle('hidden', query.length === 0);
+        }
+
+        function searchOnion(engine) {
+            const query = searchInput.value;
+            if (query) {
+                window.open(searchEngines[engine] + encodeURIComponent(query), '_blank');
+            }
+        }
+
+        searchInput.oninput = (e) => render(e.target.value);
+
+        // Detección simple: check.torproject.org no permite iFrames, pero podemos intentar cargar una imagen o recurso específico
+        // En una web app standard, la detección es limitada, pero indicamos el aviso.
+        render();
+    </script>
+</body>
+</html>
