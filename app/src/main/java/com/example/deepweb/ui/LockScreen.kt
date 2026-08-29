@@ -1,27 +1,59 @@
 package com.example.deepweb.ui
 
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import com.example.deepweb.model.SecurityManager
+import java.util.concurrent.Executors
 
 @Composable
 fun LockScreen(
     securityManager: SecurityManager,
     onUnlocked: () -> Unit
 ) {
+    val context = LocalContext.current
     var pinInput by remember { mutableStateOf("") }
     var isError by remember { mutableStateOf(false) }
     val isSetup = !securityManager.isPinSet()
+
+    // Intentar biometría automáticamente si está configurado
+    LaunchedEffect(Unit) {
+        if (!isSetup) {
+            val executor = Executors.newSingleThreadExecutor()
+            val activity = context as? FragmentActivity
+            if (activity != null) {
+                val biometricPrompt = BiometricPrompt(activity, executor,
+                    object : BiometricPrompt.AuthenticationCallback() {
+                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                            super.onAuthenticationSucceeded(result)
+                            activity.runOnUiThread { onUnlocked() }
+                        }
+                    })
+
+                val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                    .setTitle("Acceso Biométrico")
+                    .setSubtitle("Usa tu huella para entrar en DeepWeb Navigator")
+                    .setNegativeButtonText("Usar PIN")
+                    .build()
+
+                biometricPrompt.authenticate(promptInfo)
+            }
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -72,26 +104,57 @@ fun LockScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
-        Button(
-            onClick = {
-                if (isSetup) {
-                    if (pinInput.length == 4) {
-                        securityManager.setPin(pinInput)
-                        onUnlocked()
-                    }
-                } else {
-                    if (securityManager.verifyPin(pinInput)) {
-                        onUnlocked()
-                    } else {
-                        isError = true
-                        pinInput = ""
-                    }
-                }
-            },
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            enabled = pinInput.length == 4
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(if (isSetup) "Guardar y Entrar" else "Desbloquear")
+            if (!isSetup) {
+                IconButton(
+                    onClick = {
+                        val activity = context as? FragmentActivity
+                        if (activity != null) {
+                            val executor = Executors.newSingleThreadExecutor()
+                            val biometricPrompt = BiometricPrompt(activity, executor,
+                                object : BiometricPrompt.AuthenticationCallback() {
+                                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                        super.onAuthenticationSucceeded(result)
+                                        activity.runOnUiThread { onUnlocked() }
+                                    }
+                                })
+                            val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                                .setTitle("Acceso Biométrico")
+                                .setNegativeButtonText("Cancelar")
+                                .build()
+                            biometricPrompt.authenticate(promptInfo)
+                        }
+                    },
+                    modifier = Modifier.height(56.dp)
+                ) {
+                    Icon(Icons.Default.Fingerprint, contentDescription = "Biometría", tint = MaterialTheme.colorScheme.primary)
+                }
+            }
+            
+            Button(
+                onClick = {
+                    if (isSetup) {
+                        if (pinInput.length == 4) {
+                            securityManager.setPin(pinInput)
+                            onUnlocked()
+                        }
+                    } else {
+                        if (securityManager.verifyPin(pinInput)) {
+                            onUnlocked()
+                        } else {
+                            isError = true
+                            pinInput = ""
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f).height(56.dp),
+                enabled = pinInput.length == 4
+            ) {
+                Text(if (isSetup) "Guardar y Entrar" else "Desbloquear")
+            }
         }
     }
 }
