@@ -9,6 +9,7 @@ data class DeepWebLink(
 
 val sampleLinks = listOf(
     DeepWebLink("Tor Check", "https://check.torproject.org/", "Verifica si estás conectado a la red Tor.", "Tools"),
+    DeepWebLink("Web Navigator", "https://deepweb-nav-95be7.web.app", "Versión web de este facilitador.", "Tools"),
     DeepWebLink("DuckDuckGo Onion", "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfima3t6bcqnpx6ad.onion/", "Buscador privado sin rastreo.", "Search"),
     DeepWebLink("Torch", "http://xmh57jrknzkhv6y3ls3ubcy6nelfq7icnhtdz2ouda4c7qoeve4cc4yd.onion/", "Uno de los buscadores más antiguos y grandes.", "Search"),
     DeepWebLink("Ahmia", "http://juhanur2ikgrzgejnq2drubuz43ibzsurznb3y3n5q3gmcy3ovbbaid.onion/", "Buscador que filtra contenido abusivo.", "Search"),

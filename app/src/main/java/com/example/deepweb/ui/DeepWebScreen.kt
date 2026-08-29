@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
@@ -33,7 +34,8 @@ import com.example.deepweb.ui.components.BrowserView
 @Composable
 fun DeepWebScreen() {
     val context = LocalContext.current
-    var currentUrl by remember { mutableStateOf<String?>(null) }
+    val webAppUrl = "https://deepweb-nav-95be7.web.app"
+    var currentUrl by remember { mutableStateOf<String?>(webAppUrl) }
     var showProxyInfo by remember { mutableStateOf(false) }
     
     val bookmarkManager = remember { BookmarkManager(context) }
@@ -61,6 +63,16 @@ fun DeepWebScreen() {
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl ?: webAppUrl))
+                        context.startActivity(intent)
+                    }) {
+                        Icon(
+                            Icons.Default.OpenInBrowser,
+                            contentDescription = "Abrir en Chrome",
+                            tint = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                     IconButton(onClick = { currentUrl = "https://check.torproject.org/" }) {
                         Icon(
                             Icons.Default.Info, 
