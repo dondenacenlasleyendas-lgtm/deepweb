@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "186557926952",
+    "project_id": "deepweb-nav-95be7",
+    "storage_bucket": "deepweb-nav-95be7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:186557926952:android:a45573e8f5bab02928ef1d",
+        "android_client_info": {
+          "package_name": "com.example.deepweb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBhjSfydaY9QZ7f5ACcH2GhbuBH69rfvZ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
