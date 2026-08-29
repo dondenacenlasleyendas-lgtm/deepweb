@@ -11,6 +11,9 @@ composeBom = "2026.02.01"
 webkit = "1.12.1"
 netcipher = "2.1.0"
 netcipher-okhttp3 = "2.1.0"
+security-crypto = "1.1.0"
+gson = "2.10.1"
+biometric = "1.2.0-alpha05"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -31,6 +34,9 @@ androidx-compose-material-icons-extended = { group = "androidx.compose.material"
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 netcipher-webkit = { group = "info.guardianproject.netcipher", name = "netcipher-webkit", version.ref = "netcipher" }
 netcipher-okhttp3 = { group = "info.guardianproject.netcipher", name = "netcipher-okhttp3", version.ref = "netcipher-okhttp3" }
+androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "security-crypto" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+androidx-biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -4,19 +4,29 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.*
+import com.example.deepweb.model.SecurityManager
 import com.example.deepweb.ui.DeepWebScreen
+import com.example.deepweb.ui.LockScreen
 import com.example.deepweb.ui.theme.DeepwebTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val securityManager = SecurityManager(this)
         enableEdgeToEdge()
         setContent {
             DeepwebTheme {
-                DeepWebScreen()
+                var isLocked by remember { mutableStateOf(true) }
+                
+                if (isLocked) {
+                    LockScreen(
+                        securityManager = securityManager,
+                        onUnlocked = { isLocked = false }
+                    )
+                } else {
+                    DeepWebScreen()
+                }
             }
         }
     }

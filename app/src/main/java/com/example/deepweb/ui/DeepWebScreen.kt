@@ -3,21 +3,28 @@ package com.example.deepweb.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import com.example.deepweb.model.BookmarkManager
 import com.example.deepweb.model.DeepWebLink
 import com.example.deepweb.model.sampleLinks
 import com.example.deepweb.ui.components.BrowserView
@@ -28,6 +35,9 @@ fun DeepWebScreen() {
     val context = LocalContext.current
     var currentUrl by remember { mutableStateOf<String?>(null) }
     var showProxyInfo by remember { mutableStateOf(false) }
+    
+    val bookmarkManager = remember { BookmarkManager(context) }
+    var bookmarks by remember { mutableStateOf(bookmarkManager.getBookmarks()) }
     
     // Check if Orbot is installed via Package Manager fallback
     val isOrbotInstalled = remember {
@@ -83,9 +93,22 @@ fun DeepWebScreen() {
     ) { paddingValues ->
         Box(modifier = Modifier.padding(paddingValues)) {
             if (currentUrl == null) {
-                DirectoryScreen { currentUrl = it.url }
+                DirectoryScreen(
+                    bookmarks = bookmarks,
+                    onLinkClick = { currentUrl = it.url },
+                    onDeleteBookmark = { url ->
+                        bookmarkManager.removeBookmark(url)
+                        bookmarks = bookmarkManager.getBookmarks()
+                    }
+                )
             } else {
-                BrowserView(url = currentUrl!!)
+                BrowserView(
+                    url = currentUrl!!,
+                    onAddBookmark = { url, title ->
+                        bookmarkManager.addBookmark(DeepWebLink(title, url, "Marcador guardado", "Personal"))
+                        bookmarks = bookmarkManager.getBookmarks()
+                    }
+                )
             }
 
             if (showProxyInfo) {
@@ -107,8 +130,33 @@ fun DeepWebScreen() {
 }
 
 @Composable
-fun DirectoryScreen(onLinkClick: (DeepWebLink) -> Unit) {
+fun DirectoryScreen(
+    bookmarks: List<DeepWebLink>,
+    onLinkClick: (DeepWebLink) -> Unit,
+    onDeleteBookmark: (String) -> Unit
+) {
     var customUrl by remember { mutableStateOf("") }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedSearchEngine by remember { mutableStateOf("DuckDuckGo") }
+
+    val searchEngines = mapOf(
+        "DuckDuckGo" to "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfima3t6bcqnpx6ad.onion/?q=",
+        "Torch" to "http://xmh57jrknzkhv6y3ls3ubcy6nelfq7icnhtdz2ouda4c7qoeve4cc4yd.onion/search.php?q=",
+        "Ahmia" to "http://juhanur2ikgrzgejnq2drubuz43ibzsurznb3y3n5q3gmcy3ovbbaid.onion/search/?q=",
+        "Haystack" to "http://haystak5njsu5uuy.onion/?q="
+    )
+
+    val filteredLinks = remember(searchQuery) {
+        if (searchQuery.isBlank()) {
+            sampleLinks
+        } else {
+            sampleLinks.filter { 
+                it.name.contains(searchQuery, ignoreCase = true) || 
+                it.description.contains(searchQuery, ignoreCase = true) ||
+                it.category.contains(searchQuery, ignoreCase = true)
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -117,34 +165,92 @@ fun DirectoryScreen(onLinkClick: (DeepWebLink) -> Unit) {
     ) {
         item {
             Text(
-                "Facilitador de Navegación DeepWeb",
+                "Navegador DeepWeb Avanzado",
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            Text(
-                "Directorio de enlaces seguros y navegación anónima.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray,
-                modifier = Modifier.padding(bottom = 16.dp)
+            
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Buscar en el directorio o en la Deep Web...") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
             )
+            
+            if (searchQuery.isNotBlank()) {
+                Column(modifier = Modifier.padding(top = 8.dp)) {
+                    Text("Motores de búsqueda .onion:", style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        searchEngines.keys.forEach { engine ->
+                            FilterChip(
+                                selected = selectedSearchEngine == engine,
+                                onClick = { selectedSearchEngine = engine },
+                                label = { Text(engine) }
+                            )
+                        }
+                    }
+                    
+                    Button(
+                        onClick = { 
+                            val baseUrl = searchEngines[selectedSearchEngine]
+                            val searchUrl = "$baseUrl${searchQuery}"
+                            onLinkClick(DeepWebLink(selectedSearchEngine, searchUrl, "Buscando $searchQuery", "Search"))
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+                    ) {
+                        Text("Buscar '$searchQuery' en $selectedSearchEngine")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
             
             OutlinedTextField(
                 value = customUrl,
                 onValueChange = { customUrl = it },
-                label = { Text("Ingresar URL .onion") },
+                label = { Text("URL .onion directa") },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 trailingIcon = {
-                    TextButton(onClick = { if (customUrl.isNotEmpty()) onLinkClick(DeepWebLink("Custom", customUrl, "", "")) }) {
-                        Text("Ir")
+                    IconButton(onClick = { if (customUrl.isNotEmpty()) onLinkClick(DeepWebLink("Custom", customUrl, "", "")) }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Ir")
                     }
                 }
             )
             Spacer(modifier = Modifier.height(16.dp))
         }
 
-        val categories = sampleLinks.groupBy { it.category }
+        if (bookmarks.isNotEmpty() && searchQuery.isBlank()) {
+            item {
+                Text(
+                    "Marcadores Guardados (Cifrados)",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.Magenta,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+            items(bookmarks) { bookmark ->
+                BookmarkCard(link = bookmark, onClick = { onLinkClick(bookmark) }, onDelete = { onDeleteBookmark(bookmark.url) })
+            }
+        }
+
+        if (filteredLinks.isEmpty() && searchQuery.isNotBlank()) {
+            item {
+                Text(
+                    "No se encontraron resultados locales. Intenta usar el botón de búsqueda arriba.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.Gray
+                )
+            }
+        }
+
+        val categories = filteredLinks.groupBy { it.category }
         categories.forEach { (category, links) ->
             item {
                 Text(
@@ -156,6 +262,29 @@ fun DirectoryScreen(onLinkClick: (DeepWebLink) -> Unit) {
             }
             items(links) { link ->
                 LinkCard(link = link, onClick = { onLinkClick(link) })
+            }
+        }
+    }
+}
+
+@Composable
+fun BookmarkCard(link: DeepWebLink, onClick: () -> Unit, onDelete: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1.0f)) {
+                Text(link.name, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(link.url, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = "Borrar marcador", tint = MaterialTheme.colorScheme.error)
             }
         }
     }
