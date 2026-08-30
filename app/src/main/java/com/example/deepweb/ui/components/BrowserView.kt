@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
@@ -29,11 +30,21 @@ import info.guardianproject.netcipher.webkit.WebkitProxy
 fun BrowserView(
     url: String,
     useProxy: Boolean = true,
+    gateway: String = ".onion.ly",
     modifier: Modifier = Modifier,
     onAddBookmark: (String, String) -> Unit = { _, _ -> }
 ) {
     var isLoading by remember { mutableStateOf(true) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
+
+    // Transform URL if not using proxy
+    val targetUrl = remember(url, useProxy, gateway) {
+        if (!useProxy && url.contains(".onion")) {
+            url.replace(".onion", gateway)
+        } else {
+            url
+        }
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         AndroidView(
@@ -42,6 +53,7 @@ fun BrowserView(
                     webViewInstance = this
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                     
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -73,12 +85,17 @@ fun BrowserView(
                                 ProxyController.getInstance().setProxyOverride(proxyConfig, {}, {})
                             }
                         }
+                    } else {
+                        // Clear proxy if not using it
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+                            ProxyController.getInstance().clearProxyOverride({}, {})
+                        }
                     }
                 }
             },
             update = { webView ->
-                if (webView.url != url) {
-                    webView.loadUrl(url)
+                if (webView.url != targetUrl) {
+                    webView.loadUrl(targetUrl)
                 }
             },
             modifier = Modifier.fillMaxSize()

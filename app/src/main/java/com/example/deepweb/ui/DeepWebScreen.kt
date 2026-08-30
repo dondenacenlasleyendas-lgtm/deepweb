@@ -12,10 +12,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.SettingsInputComponent
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,21 +27,30 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
 import com.example.deepweb.model.BookmarkManager
 import com.example.deepweb.model.DeepWebLink
+import com.example.deepweb.model.HistoryItem
+import com.example.deepweb.model.HistoryManager
 import com.example.deepweb.model.sampleLinks
 import com.example.deepweb.ui.components.BrowserView
+import com.example.deepweb.ui.theme.DeepwebTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DeepWebScreen() {
     val context = LocalContext.current
     val webAppUrl = "https://deepweb-nav-95be7.web.app"
-    var currentUrl by remember { mutableStateOf<String?>(webAppUrl) }
+    var currentUrl by remember { mutableStateOf<String?>(null) }
     var showProxyInfo by remember { mutableStateOf(false) }
+    var useTorProxy by remember { mutableStateOf(false) } // Default to false for better compatibility
+    var selectedGateway by remember { mutableStateOf(".onion.ly") }
     
     val bookmarkManager = remember { BookmarkManager(context) }
     var bookmarks by remember { mutableStateOf(bookmarkManager.getBookmarks()) }
+    
+    val historyManager = remember { HistoryManager(context) }
+    var historyItems by remember { mutableStateOf(historyManager.getHistory()) }
     
     // Check if Orbot is installed via Package Manager fallback
     val isOrbotInstalled = remember {
@@ -63,6 +74,43 @@ fun DeepWebScreen() {
                     }
                 },
                 actions = {
+                    var showGatewayMenu by remember { mutableStateOf(false) }
+                    
+                    Box {
+                        IconButton(onClick = { showGatewayMenu = true }) {
+                            Icon(Icons.Default.SettingsInputComponent, contentDescription = "Gateway")
+                        }
+                        DropdownMenu(
+                            expanded = showGatewayMenu,
+                            onDismissRequest = { showGatewayMenu = false }
+                        ) {
+                            val gateways = listOf(".onion.ly", ".onion.pet", ".onion.ws", ".onion.dog", ".onion.sh")
+                            gateways.forEach { gw ->
+                                DropdownMenuItem(
+                                    text = { Text(gw) },
+                                    onClick = {
+                                        selectedGateway = gw
+                                        showGatewayMenu = false
+                                        if (!useTorProxy && currentUrl != null) {
+                                            val temp = currentUrl
+                                            currentUrl = null
+                                            currentUrl = temp
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    IconButton(onClick = {
+                        useTorProxy = !useTorProxy
+                    }) {
+                        Icon(
+                            Icons.Default.Security,
+                            contentDescription = "Toggle Proxy",
+                            tint = if (useTorProxy) Color.Green else Color.Gray
+                        )
+                    }
                     IconButton(onClick = {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(currentUrl ?: webAppUrl))
                         context.startActivity(intent)
@@ -80,25 +128,6 @@ fun DeepWebScreen() {
                             tint = if (isOrbotInstalled) Color.Green else Color.Red
                         )
                     }
-                    IconButton(onClick = {
-                        if (!isOrbotInstalled) {
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                data = Uri.parse("market://details?id=org.torproject.android")
-                            }
-                            context.startActivity(intent)
-                        } else {
-                            val intent = Intent("org.torproject.android.intent.action.START").apply {
-                                setPackage("org.torproject.android")
-                            }
-                            context.startActivity(intent)
-                        }
-                    }) {
-                        Icon(
-                            Icons.Default.Security, 
-                            contentDescription = "Tor Control",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
                 }
             )
         }
@@ -107,15 +136,26 @@ fun DeepWebScreen() {
             if (currentUrl == null) {
                 DirectoryScreen(
                     bookmarks = bookmarks,
-                    onLinkClick = { currentUrl = it.url },
+                    history = historyItems,
+                    onLinkClick = { 
+                        currentUrl = it.url 
+                        historyManager.addVisit(it.url, it.name)
+                        historyItems = historyManager.getHistory()
+                    },
                     onDeleteBookmark = { url ->
                         bookmarkManager.removeBookmark(url)
                         bookmarks = bookmarkManager.getBookmarks()
+                    },
+                    onClearHistory = {
+                        historyManager.clearHistory()
+                        historyItems = historyManager.getHistory()
                     }
                 )
             } else {
                 BrowserView(
                     url = currentUrl!!,
+                    useProxy = useTorProxy,
+                    gateway = selectedGateway,
                     onAddBookmark = { url, title ->
                         bookmarkManager.addBookmark(DeepWebLink(title, url, "Marcador guardado", "Personal"))
                         bookmarks = bookmarkManager.getBookmarks()
@@ -128,7 +168,7 @@ fun DeepWebScreen() {
                     onDismissRequest = { showProxyInfo = false },
                     title = { Text("Tor Proxy required") },
                     text = {
-                        Text("Esta app está configurada para usar un proxy en 127.0.0.1:9050. Asegúrate de tener Orbot ejecutándose para navegar por enlaces .onion.")
+                        Text("Esta app está configurada para usar un proxy en 127.0.0.1:8118 (Orbot HTTP). Asegúrate de tener Orbot ejecutándose con el modo VPN o el Proxy HTTP activado para navegar por enlaces .onion.")
                     },
                     confirmButton = {
                         TextButton(onClick = { showProxyInfo = false }) {
@@ -144,8 +184,10 @@ fun DeepWebScreen() {
 @Composable
 fun DirectoryScreen(
     bookmarks: List<DeepWebLink>,
+    history: List<HistoryItem>,
     onLinkClick: (DeepWebLink) -> Unit,
-    onDeleteBookmark: (String) -> Unit
+    onDeleteBookmark: (String) -> Unit,
+    onClearHistory: () -> Unit
 ) {
     var customUrl by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
@@ -238,6 +280,28 @@ fun DirectoryScreen(
             Spacer(modifier = Modifier.height(16.dp))
         }
 
+        if (history.isNotEmpty() && searchQuery.isBlank()) {
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Historial Reciente (Cifrado)",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                    IconButton(onClick = onClearHistory) {
+                        Icon(Icons.Default.Delete, contentDescription = "Borrar historial", tint = Color.Gray)
+                    }
+                }
+            }
+            items(history.take(5)) { item ->
+                HistoryCard(item = item, onClick = { onLinkClick(DeepWebLink(item.title, item.url, "", "History")) })
+            }
+        }
+
         if (bookmarks.isNotEmpty() && searchQuery.isBlank()) {
             item {
                 Text(
@@ -322,5 +386,41 @@ fun LinkCard(link: DeepWebLink, onClick: () -> Unit) {
                 maxLines = 1
             )
         }
+    }
+}
+
+@Composable
+fun HistoryCard(item: HistoryItem, onClick: () -> Unit) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f))
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.History, contentDescription = null, tint = Color.Gray, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(item.title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(item.url, style = MaterialTheme.typography.labelSmall, color = Color.Gray, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DirectoryScreenPreview() {
+    DeepwebTheme {
+        DirectoryScreen(
+            bookmarks = listOf(),
+            history = listOf(HistoryItem("http://example.onion", "Example Site")),
+            onLinkClick = {},
+            onDeleteBookmark = {},
+            onClearHistory = {}
+        )
     }
 }

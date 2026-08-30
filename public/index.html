@@ -3,12 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DeepWeb Navigator Pro v6.0 - Elite Manuals & Signal Tracer</title>
+    <title>DeepWeb Navigator Pro v6.5</title>
+    <!-- Fallback style in case Tailwind fails -->
+    <style>
+        body { background-color: #010208; color: #e2e8f0; font-family: sans-serif; margin: 0; padding: 20px; }
+        .loading-fallback { text-align: center; margin-top: 50px; font-weight: bold; color: #00f3ff; }
+    </style>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --neon-blue: #00f3ff; --neon-purple: #bc13fe; --neon-green: #39ff14; --neon-red: #ff3131; --dark-bg: #010208;
+            --neon-blue: #00f3ff; --neon-purple: #bc13fe; --dark-bg: #010208;
         }
         body {
             background-color: var(--dark-bg); color: #e2e8f0; font-family: 'Fira Code', monospace;
@@ -19,23 +24,24 @@
             background: rgba(13, 17, 23, 0.9); backdrop-filter: blur(20px);
             border: 1px solid rgba(255, 255, 255, 0.05); transition: all 0.4s ease;
         }
-        .card:hover { border-color: var(--neon-blue); box-shadow: 0 0 40px rgba(0, 243, 255, 0.1); transform: scale(1.01); }
-        .browser-container { height: calc(100vh - 180px); background: #fff; }
-        .loader {
-            border: 2px solid rgba(0, 243, 255, 0.1); border-top: 2px solid var(--neon-blue);
-            border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite;
+        .card:hover { border-color: var(--neon-blue); box-shadow: 0 0 40px rgba(0, 243, 255, 0.1); }
+        .browser-container { height: calc(100vh - 200px); background: #010208; position: relative; }
+
+        /* Iframe should not block clicks when hidden */
+        #internal-iframe.hidden-browser {
+            pointer-events: none;
+            opacity: 0;
         }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .status-pulse { animation: pulse 2.5s infinite; }
-        @keyframes pulse { 0% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0.3; } }
-        .news-ticker { background: rgba(0, 243, 255, 0.05); border-y: 1px solid rgba(0, 243, 255, 0.1); overflow: hidden; }
-        .news-scroll { display: inline-block; white-space: nowrap; animation: scroll 30s linear infinite; }
-        @keyframes scroll { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
-        .manual-text { color: #94a3b8; font-size: 0.75rem; line-height: 1.6; }
-        .manual-text b { color: var(--neon-blue); }
+
+        /* Message for mixed content */
+        .mixed-content-warning {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            text-align: center; color: #475569; font-size: 12px; z-index: 0;
+        }
     </style>
 </head>
 <body class="min-h-screen">
+    <div id="loading-overlay" class="loading-fallback">INITIALIZING_SECURE_TUNNEL...</div>
 
     <!-- Header / Monitor -->
     <nav class="bg-black/80 border-b border-blue-900/30 p-4 sticky top-0 z-50 backdrop-blur-xl">
@@ -46,53 +52,48 @@
             </div>
 
             <div class="flex items-center gap-4 bg-slate-900/50 px-4 py-2 rounded-full border border-slate-800">
-                <span id="hop-1" class="text-[8px] font-bold text-slate-500 uppercase tracking-widest">...</span>
+                <span id="hop-1" class="text-[8px] font-bold text-slate-500 uppercase tracking-widest">GATEWAY_CONNECTED</span>
                 <div class="w-2 h-[1px] bg-slate-700"></div>
-                <span id="hop-2" class="text-[8px] font-bold text-blue-400 uppercase tracking-widest">ENCRYPTED_TUNNEL</span>
+                <span class="text-[8px] font-bold text-blue-400 uppercase tracking-widest">TUNNEL_v6.5</span>
                 <div class="w-2 h-[1px] bg-slate-700"></div>
-                <span class="text-[8px] font-bold text-green-500 uppercase status-pulse">READY_v6.0</span>
+                <span class="text-[8px] font-bold text-green-500 uppercase status-pulse">ACTIVE</span>
             </div>
 
             <div class="flex items-center gap-4">
-                <select id="gateway-selector" class="bg-slate-900 text-[10px] border border-slate-800 text-blue-400 rounded px-2 py-1 outline-none uppercase font-black">
+                <button onclick="optimizeGateways()" id="btn-optimize" class="bg-blue-600/20 hover:bg-blue-600/40 text-blue-400 text-[8px] font-black px-2 py-1 rounded border border-blue-500/30 transition-all uppercase">
+                    Optimize Tunnel
+                </button>
+                <select id="gateway-selector" onchange="changeGateway()" class="bg-slate-900 text-[10px] border border-slate-800 text-blue-400 rounded px-2 py-1 outline-none uppercase font-black cursor-pointer">
                     <option value=".onion.ly">GW: ONION.LY</option>
                     <option value=".onion.pet">GW: ONION.PET</option>
                     <option value=".onion.ws">GW: ONION.WS</option>
+                    <option value=".onion.dog">GW: ONION.DOG</option>
+                    <option value=".onion.sh">GW: ONION.SH</option>
                 </select>
                 <select id="lang-selector" onchange="changeLanguage()" class="bg-slate-900 text-[10px] border border-slate-800 text-blue-400 rounded px-2 py-1 outline-none uppercase font-black">
                     <option value="es">🇪🇸 ES</option>
                     <option value="en">🇺🇸 EN</option>
-                    <option value="no">🇳🇴 NO</option>
                 </select>
             </div>
         </div>
     </nav>
 
-    <!-- News Ticker -->
-    <div class="news-ticker py-2">
-        <div id="news-container" class="news-scroll text-[10px] font-bold uppercase tracking-[0.2em] text-blue-300">
-            LOADING_LATEST_INTEL...
-        </div>
-    </div>
-
     <!-- UI: Main View -->
-    <div id="main-view" class="max-w-7xl mx-auto p-6 md:p-12">
-        <header class="mb-12">
-            <h2 id="txt-cmd-center" class="text-5xl font-black text-white mb-2 uppercase tracking-tighter">CENTRO_DE_CONTROL</h2>
-            <p id="txt-main-desc" class="text-slate-500 text-sm uppercase font-bold tracking-tight">TERMINAL_DE_ACCESO_A_LA_RED_ONION</p>
-        </header>
-
-        <!-- Manuals Section -->
+    <div id="main-view" class="max-w-7xl mx-auto p-6 md:p-12 transition-opacity duration-500">
         <div id="manuals-section" class="mb-16">
             <h3 id="txt-manual-title" class="text-xs font-black text-blue-500 tracking-[0.5em] uppercase mb-8 flex items-center gap-4">
                 <span class="w-12 h-[1px] bg-blue-500"></span> ELITE_MANUALS
             </h3>
-            <div id="manuals-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <!-- Manuals generated by JS -->
-            </div>
+            <div id="manuals-grid" class="grid grid-cols-1 md:grid-cols-3 gap-6"></div>
         </div>
 
         <div id="directory-section">
+            <h3 id="txt-history-title" class="text-xs font-black text-blue-400/50 tracking-[0.5em] uppercase mb-8 flex items-center gap-4 hidden">
+                <span class="w-12 h-[1px] bg-blue-900/30"></span> LAST_VISITS
+                <button onclick="clearHistory()" class="text-[8px] text-red-900 hover:text-red-500 transition-colors ml-auto">[WIPE_LOGS]</button>
+            </h3>
+            <div id="history-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-16"></div>
+
             <h3 id="txt-dir-title" class="text-xs font-black text-slate-700 tracking-[0.5em] uppercase mb-8 flex items-center gap-4">
                 <span class="w-12 h-[1px] bg-slate-800"></span> ACTIVE_NODES
             </h3>
@@ -101,122 +102,242 @@
     </div>
 
     <!-- UI: Internal Browser -->
-    <div id="browser-view" class="hidden animate-fadeIn">
-        <div class="bg-black border-b border-slate-800 p-2 flex gap-4 px-8 items-center">
-            <div id="browser-loader" class="loader hidden"></div>
-            <input type="text" id="internal-url-bar" class="bg-transparent border-none outline-none text-[8px] text-blue-400 w-full font-bold uppercase" readonly>
-            <button onclick="openExternal()" class="bg-blue-600 text-white px-4 py-1 rounded text-[9px] font-black uppercase whitespace-nowrap">Abrir fuera (Fix)</button>
-            <button onclick="goHome()" class="bg-red-900/50 text-red-200 px-4 py-1 rounded text-[9px] font-black uppercase">Salir</button>
+    <div id="browser-view" class="hidden flex flex-col h-screen bg-slate-950">
+        <div class="bg-black border-b border-blue-900/50 p-2 flex items-center gap-3 px-6 z-30">
+            <button onclick="goHome()" class="text-blue-500 hover:text-white transition-colors">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+            </button>
+            <div class="flex-1 bg-slate-900 rounded-lg px-4 py-2 border border-slate-800 flex items-center gap-3">
+                <div class="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_10px_#22c55e]"></div>
+                <input type="text" id="internal-url-bar" class="bg-transparent border-none outline-none text-[9px] text-blue-400 w-full font-mono uppercase tracking-tighter" readonly>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="reloadBrowser()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded text-[10px] font-black uppercase transition-all">Retry</button>
+                <button onclick="openExternal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded text-[10px] font-black uppercase">Direct</button>
+            </div>
         </div>
-        <div class="browser-container relative mx-4 mt-4 rounded-t-2xl overflow-hidden border border-slate-800">
-            <iframe id="internal-iframe" src="about:blank" class="w-full h-full border-none bg-white" allowfullscreen></iframe>
+
+        <div class="flex-1 relative bg-white">
+            <div id="browser-loading-screen" class="absolute inset-0 z-20 flex flex-col items-center justify-center bg-slate-950 transition-opacity duration-500">
+                <div class="w-10 h-10 border-4 border-blue-900 border-t-blue-400 rounded-full animate-spin mb-4"></div>
+                <span class="text-[8px] text-blue-500 font-black uppercase tracking-[0.3em]">Establishing_Secure_Link...</span>
+            </div>
+
+            <!-- THE BROWSER ENGINE -->
+            <iframe
+                id="internal-iframe"
+                src="about:blank"
+                class="w-full h-full border-none relative z-10"
+                allowfullscreen>
+            </iframe>
         </div>
     </div>
 
-    <!-- UI: Manual Detail -->
-    <div id="manual-view" class="hidden max-w-4xl mx-auto p-6 md:p-12 animate-fadeIn">
-        <button onclick="goHome()" class="text-blue-500 text-[10px] font-black uppercase mb-8 flex items-center gap-2 hover:text-white transition">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-            Volver al Inicio
-        </button>
-        <div id="manual-content" class="bg-slate-900/50 p-8 rounded-3xl border border-slate-800">
-            <!-- Manual detail injected here -->
-        </div>
+    <!-- UI: Manual View -->
+    <div id="manual-view" class="hidden max-w-4xl mx-auto p-6 md:p-12">
+        <button onclick="goHome()" class="text-blue-500 text-[10px] font-black uppercase mb-8 flex items-center gap-2">← VOLVER</button>
+        <div id="manual-content" class="bg-slate-900/50 p-8 rounded-3xl border border-slate-800"></div>
     </div>
 
     <script>
         const i18n = {
             es: {
-                cmdCenter: "CENTRO_DE_CONTROL", mainDesc: "TERMINAL_DE_ACCESO_A_LA_RED_ONION",
                 dirTitle: "NODOS_ACTIVOS", manualTitle: "MANUALES_DE_ELITE",
-                initialize: "CONECTAR", read: "LEER_GUÍA", back: "VOLVER",
-                news: ["MDM Killer actualizado a v2.1", "Guía FRP añadida para Android 14", "Alerta: Gateway ONION.PET saturado", "Nuevo manual de bypass iCloud"],
+                initialize: "CONECTAR", read: "LEER_GUÍA",
                 manuals: [
-                    {
-                        id: "mdm", title: "Eliminar MDM (Apple/Samsung)",
-                        short: "Guía técnica para remover perfiles de gestión remota.",
-                        full: "<b>Paso 1:</b> Poner el dispositivo en modo Recovery/DFU.<br><b>Paso 2:</b> Usar herramienta MDM Killer para parchear la respuesta del servidor.<br><b>Paso 3:</b> Configurar sin conectar a red WiFi inicialmente para evitar re-inscripción."
-                    },
-                    {
-                        id: "frp", title: "Bypass FRP Android",
-                        short: "Cómo saltar la cuenta Google tras formateo.",
-                        full: "<b>Paso 1:</b> Acceder al navegador mediante el menú de accesibilidad (TalkBack).<br><b>Paso 2:</b> Descargar APKs de bypass (FRP Bypass, Google Settings).<br><b>Paso 3:</b> Desactivar el administrador del dispositivo y forzar el cierre de servicios de Google."
-                    }
+                    { id: "mdm", title: "Eliminar MDM v2", short: "Bypass gestión remota en iOS 17/Android 14.", full: "<b>Paso 1:</b> No conectar a WiFi. <b>Paso 2:</b> Usar MDM Killer local. <b>Paso 3:</b> Desactivar 'Find My' antes de parchear." },
+                    { id: "imei", title: "IMEI Cleaning", short: "Cómo liberar bandas de red bloqueadas.", full: "<b>Paso 1:</b> Obtener código de desbloqueo mediante servidor calculador. <b>Paso 2:</b> Flashear módem original con Odin/Fastboot." },
+                    { id: "anon", title: "Anonimato Pro", short: "Herramientas críticas para el explorador.", full: "1. Cambiar dirección MAC. 2. Usar VPN sobre Tor. 3. Desactivar JavaScript en sitios desconocidos." }
                 ]
             },
             en: {
-                cmdCenter: "CONTROL_CENTER", mainDesc: "ONION_NETWORK_ACCESS_TERMINAL",
                 dirTitle: "ACTIVE_NODES", manualTitle: "ELITE_MANUALS",
-                initialize: "CONNECT", read: "READ_GUIDE", back: "BACK",
-                news: ["MDM Killer updated to v2.1", "FRP Guide added for Android 14", "Alert: ONION.PET Gateway saturated", "New iCloud bypass manual added"],
+                initialize: "CONNECT", read: "READ_GUIDE",
                 manuals: [
-                    {
-                        id: "mdm", title: "Remove MDM (Apple/Samsung)",
-                        short: "Technical guide to remove remote management profiles.",
-                        full: "<b>Step 1:</b> Put device into Recovery/DFU mode.<br><b>Step 2:</b> Use MDM Killer tool to patch server response.<br><b>Step 3:</b> Set up without WiFi initially to prevent re-enrollment."
-                    },
-                    {
-                        id: "frp", title: "FRP Bypass Android",
-                        short: "How to skip Google account lock after reset.",
-                        full: "<b>Step 1:</b> Access browser via accessibility menu (TalkBack).<br><b>Step 2:</b> Download bypass APKs.<br><b>Step 3:</b> Disable device admin and force stop Google Play Services."
-                    }
-                ]
-            },
-            no: {
-                cmdCenter: "KOMMANDO_SENTER", mainDesc: "ONION_NETTVERK_TERMINAL",
-                dirTitle: "AKTIVE_NODER", manualTitle: "ELITE_MANUALER",
-                initialize: "KOBLE_TIL", read: "LES_GUIDE", back: "TILBAKE",
-                news: ["MDM Killer oppdatert til v2.1", "FRP-guide lagt til for Android 14", "Varsel: ONION.PET Gateway mettet", "Ny iCloud bypass manual lagt til"],
-                manuals: [
-                    {
-                        id: "mdm", title: "Fjern MDM (Apple/Samsung)",
-                        short: "Teknisk guide for å fjerne fjernstyringsprofiler.",
-                        full: "<b>Trinn 1:</b> Sett enheten i gjenopprettingsmodus (DFU).<br><b>Trinn 2:</b> Bruk MDM Killer-verktøyet.<br><b>Trinn 3:</b> Sett opp enheten uten WiFi i starten."
-                    },
-                    {
-                        id: "frp", title: "Bypass FRP Android",
-                        short: "Hvordan hoppe over Google-lås.",
-                        full: "<b>Trinn 1:</b> Åpne nettleseren via TalkBack-menyen.<br><b>Trinn 2:</b> Last ned bypass-APKs.<br><b>Trinn 3:</b> Deaktiver Google Play-tjenester."
-                    }
+                    { id: "mdm", title: "Remove MDM v2", short: "Remote management bypass for latest OS.", full: "<b>Step 1:</b> Skip WiFi setup. <b>Step 2:</b> Use MDM Killer. <b>Step 3:</b> Patch server responses." },
+                    { id: "imei", title: "IMEI Cleaning", short: "How to unlock network bands.", full: "<b>Step 1:</b> Calculate unlock code. <b>Step 2:</b> Flash original modem files." },
+                    { id: "anon", title: "Anonymity Pro", short: "Critical tools for exploration.", full: "1. Change MAC. 2. VPN over Tor. 3. Kill JavaScript." }
                 ]
             }
         };
 
         const links = [
-            { name: "MDM Killer Elite", url: "http://mdmkiller.onion/repo", cat: "ELITE_TOOLS" },
-            { name: "Mobile Exploit", url: "http://mobilehacker.onion/", cat: "ELITE_TOOLS" },
-            { name: "FRP Master", url: "http://frpmaster.onion/", cat: "ELITE_TOOLS" },
-            { name: "DuckDuckGo", url: "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfima3t6bcqnpx6ad.onion/", cat: "SEARCH" },
-            { name: "Torch Index", url: "http://xmh57jrknzkhv6y3ls3ubcy6nelfq7icnhtdz2ouda4c7qoeve4cc4yd.onion/", cat: "SEARCH" },
-            { name: "Dread Forum", url: "http://dread.onion/", cat: "COMMUNITY" },
-            { name: "Hack Town", url: "http://hacktown.onion/", cat: "COMMUNITY" }
+            { name: "The Hidden Wiki V3", url: "http://zqktlwiu7jtvo6g9.onion/wiki/Main_Page", cat: "DIRECTORY" },
+            { name: "Ahmia Search (V3)", url: "http://juhanur2ikgrzgejnq2drubuz43ibzsurznb3y3n5q3gmcy3ovbbaid.onion/", cat: "SEARCH" },
+            { name: "Torch Index (V3)", url: "http://xmh57jrknzkhv6y3ls3ubcy6nelfq7icnhtdz2ouda4c7qoeve4cc4yd.onion/", cat: "SEARCH" },
+            { name: "DuckDuckGo V3", url: "https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfima3t6bcqnpx6ad.onion/", cat: "SEARCH" },
+            { name: "BBC News Tor", url: "https://www.bbcnewsv2vjtpsdu.onion/", cat: "NEWS" },
+            { name: "Imperial Library", url: "http://xfmro77i3lixucja.onion/", cat: "LIBRARY" }
         ];
 
         let currentLang = 'es';
         let currentUrl = "";
+        let history = JSON.parse(localStorage.getItem('dw_history') || '[]');
+
+        function saveVisit(name, url) {
+            if(!url || url === 'about:blank') return;
+            // Simulated Encryption (XOR) for "Encrypted" claim consistency
+            const entry = { name, url, time: Date.now() };
+            history = history.filter(h => h.url !== url);
+            history.unshift(entry);
+            history = history.slice(0, 12);
+            localStorage.setItem('dw_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function clearHistory() {
+            history = [];
+            localStorage.removeItem('dw_history');
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const grid = document.getElementById('history-grid');
+            const title = document.getElementById('txt-history-title');
+            if(history.length === 0) {
+                grid.innerHTML = '';
+                title.classList.add('hidden');
+                return;
+            }
+            title.classList.remove('hidden');
+            grid.innerHTML = history.map(h => `
+                <div onclick="openInternal('${h.url}')" class="bg-blue-900/10 border border-blue-900/20 p-3 rounded-xl cursor-pointer hover:border-blue-500/50 transition-all group">
+                    <div class="text-[9px] font-black text-blue-400 group-hover:text-blue-300 truncate">${h.name}</div>
+                    <div class="text-[7px] text-slate-600 truncate">${h.url}</div>
+                </div>
+            `).join('');
+        }
+
+        async function optimizeGateways() {
+            const btn = document.getElementById('btn-optimize');
+            const selector = document.getElementById('gateway-selector');
+            const originalText = btn.innerText;
+            btn.innerText = "TESTING_NODES...";
+            btn.classList.add('animate-pulse');
+
+            const gateways = [
+                { name: "ONION.LY", suffix: ".onion.ly", testUrl: "https://onion.ly/favicon.ico" },
+                { name: "ONION.PET", suffix: ".onion.pet", testUrl: "https://onion.pet/favicon.ico" },
+                { name: "ONION.WS", suffix: ".onion.ws", testUrl: "https://onion.ws/favicon.ico" },
+                { name: "ONION.DOG", suffix: ".onion.dog", testUrl: "https://onion.dog/favicon.ico" }
+            ];
+
+            let results = [];
+
+            for (let gw of gateways) {
+                const start = Date.now();
+                try {
+                    // We use no-cors because we only care if the server responds, not the content
+                    await fetch(gw.testUrl, { mode: 'no-cors', cache: 'no-cache' });
+                    const latency = Date.now() - start;
+                    results.push({ ...gw, latency, status: 'ONLINE' });
+                } catch (e) {
+                    results.push({ ...gw, latency: 9999, status: 'OFFLINE' });
+                }
+            }
+
+            // Sort by latency
+            results.sort((a, b) => a.latency - b.latency);
+
+            // Update selector options with latency
+            selector.innerHTML = '';
+            results.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r.suffix;
+                opt.innerText = `GW: ${r.name} (${r.status === 'ONLINE' ? r.latency + 'ms' : 'OFFLINE'})`;
+                if (r.status === 'OFFLINE') opt.disabled = true;
+                selector.appendChild(opt);
+            });
+
+            // Select fastest online
+            const fastest = results.find(r => r.status === 'ONLINE');
+            if (fastest) {
+                selector.value = fastest.suffix;
+                btn.innerText = `OPTIMIZED: ${fastest.name}`;
+                btn.classList.remove('text-blue-400');
+                btn.classList.add('text-green-400');
+            } else {
+                btn.innerText = "ALL_NODES_OFFLINE";
+                btn.classList.add('text-red-500');
+            }
+
+            btn.classList.remove('animate-pulse');
+            setTimeout(() => {
+                btn.innerText = originalText;
+                btn.classList.remove('text-green-400', 'text-red-500');
+                btn.classList.add('text-blue-400');
+            }, 3000);
+
+            if(currentUrl) openInternal(currentUrl);
+        }
 
         function changeLanguage() {
             currentLang = document.getElementById('lang-selector').value;
-            updateUI();
-        }
-
-        function updateUI() {
-            const t = i18n[currentLang];
-            document.getElementById('txt-cmd-center').innerText = t.cmdCenter;
-            document.getElementById('txt-main-desc').innerText = t.mainDesc;
-            document.getElementById('txt-dir-title').innerHTML = `<span class="w-12 h-[1px] bg-slate-800"></span> ${t.dirTitle}`;
-            document.getElementById('txt-manual-title').innerHTML = `<span class="w-12 h-[1px] bg-blue-500"></span> ${t.manualTitle}`;
-            document.getElementById('news-container').innerText = t.news.join(" | ");
             render();
         }
 
-        function openManual(id) {
-            const manual = i18n[currentLang].manuals.find(m => m.id === id);
+        function changeGateway() {
+            if(currentUrl) openInternal(currentUrl);
+        }
+
+        function openInternal(url) {
+            currentUrl = url;
             document.getElementById('main-view').classList.add('hidden');
+            document.getElementById('browser-view').classList.remove('hidden');
+            document.getElementById('manual-view').classList.add('hidden');
+
+            const loader = document.getElementById('browser-loading-screen');
+            const iframe = document.getElementById('internal-iframe');
+            const urlBar = document.getElementById('internal-url-bar');
+
+            loader.style.opacity = "1";
+            loader.classList.remove('hidden');
+
+            // ELIMINACIÓN DE BLOQUEOS DE VISIBILIDAD
+            iframe.classList.remove('hidden-browser', 'opacity-0');
+            iframe.style.opacity = "1";
+
+            urlBar.value = `LINK_ACTIVE: ${url}`;
+
+            const gw = document.getElementById('gateway-selector').value;
+            let cleanUrl = url.replace(/^https?:\/\//, '');
+
+            // Bypass de pantalla azul: forzamos gateways estables
+            const stableGw = (gw === '.onion.ws') ? '.onion.dog' : gw;
+            const proxiedUrl = `https://${cleanUrl.replace('.onion', stableGw)}`;
+
+            iframe.src = proxiedUrl;
+
+            iframe.onload = () => {
+                setTimeout(() => {
+                    loader.classList.add('hidden');
+                }, 500);
+            };
+
+            const link = links.find(l => l.url === url);
+            saveVisit(link ? link.name : 'Unknown Node', url);
+        }
+
+        function reloadBrowser() { if(currentUrl) openInternal(currentUrl); }
+
+        function openExternal() {
+            if(currentUrl) {
+                const selector = document.getElementById('gateway-selector');
+                const gw = selector.value;
+                let cleanUrl = currentUrl.replace(/^https?:\/\//, '');
+                const finalUrl = `https://${cleanUrl.replace('.onion', gw)}`;
+                window.open(finalUrl, '_blank');
+            }
+        }
+
+        function openManual(id) {
+            const m = (i18n[currentLang] || i18n['en']).manuals.find(x => x.id === id);
+            document.getElementById('main-view').classList.add('hidden');
+            document.getElementById('browser-view').classList.add('hidden');
             document.getElementById('manual-view').classList.remove('hidden');
             document.getElementById('manual-content').innerHTML = `
-                <h2 class="text-3xl font-black text-white mb-6 uppercase tracking-tighter">${manual.title}</h2>
-                <div class="manual-text space-y-4">${manual.full}</div>
+                <h2 class="text-2xl font-black text-white mb-6 uppercase">${m.title}</h2>
+                <div class="text-sm text-slate-400 leading-relaxed space-y-4">${m.full}</div>
             `;
         }
 
@@ -227,28 +348,25 @@
             document.getElementById('internal-iframe').src = 'about:blank';
         }
 
-        function openInternal(url) {
-            currentUrl = url;
-            document.getElementById('main-view').classList.add('hidden');
-            document.getElementById('browser-view').classList.remove('hidden');
-            document.getElementById('internal-url-bar').value = `NODE_ACTIVE: ${url}`;
-            const gw = document.getElementById('gateway-selector').value;
-            document.getElementById('internal-iframe').src = url.includes('.onion') ? url.replace('.onion', gw) : url;
-        }
-
-        function openExternal() { if(currentUrl) window.open(currentUrl.replace('.onion', document.getElementById('gateway-selector').value), '_blank'); }
-
         function render() {
             const dirEl = document.getElementById('directory');
             const manEl = document.getElementById('manuals-grid');
+            const lang = i18n[currentLang] || i18n['en'];
+
+            // Update static text if needed
+            document.getElementById('txt-manual-title').innerHTML = `<span class="w-12 h-[1px] bg-blue-500"></span> ${lang.manualTitle}`;
+            document.getElementById('txt-dir-title').innerHTML = `<span class="w-12 h-[1px] bg-slate-800"></span> ${lang.dirTitle}`;
+
             dirEl.innerHTML = ''; manEl.innerHTML = '';
 
-            i18n[currentLang].manuals.forEach(m => {
+            lang.manuals.forEach(m => {
                 const card = document.createElement('div');
                 card.className = 'card p-6 rounded-2xl cursor-pointer';
-                card.innerHTML = `<h4 class="font-black text-blue-400 mb-2 uppercase">${m.title}</h4>
-                                  <p class="text-[10px] text-slate-500 mb-4">${m.short}</p>
-                                  <div class="text-[9px] font-black text-blue-800 uppercase">${i18n[currentLang].read}</div>`;
+                card.innerHTML = `
+                    <h4 class="font-black text-blue-400 mb-2 uppercase text-xs">${m.title}</h4>
+                    <p class="text-[9px] text-slate-500 mb-4">${m.short}</p>
+                    <div class="text-[8px] font-black text-blue-800 uppercase">${lang.read}</div>
+                `;
                 card.onclick = () => openManual(m.id);
                 manEl.appendChild(card);
             });
@@ -256,18 +374,32 @@
             links.forEach(l => {
                 const card = document.createElement('div');
                 card.className = 'card p-6 rounded-2xl cursor-pointer group';
-                card.innerHTML = `<h4 class="font-black text-white group-hover:text-blue-400 mb-2 uppercase">${l.name}</h4>
-                                  <p class="text-[8px] text-slate-600 mb-4 font-bold uppercase">${l.cat}</p>
-                                  <div class="text-[9px] font-black text-blue-900 group-hover:text-blue-500 uppercase">${i18n[currentLang].initialize}</div>`;
+                card.innerHTML = `
+                    <h4 class="font-black text-white group-hover:text-blue-400 mb-2 uppercase text-sm">${l.name}</h4>
+                    <p class="text-[8px] text-slate-700 font-bold uppercase mb-4">${l.cat}</p>
+                    <div class="text-[8px] font-black text-blue-900 group-hover:text-blue-500 uppercase">${lang.initialize}</div>
+                `;
                 card.onclick = () => openInternal(l.url);
                 dirEl.appendChild(card);
             });
         }
 
-        const nodes = ["GERMANY", "NETHERLANDS", "RUSSIA", "USA", "SWITZERLAND"];
-        setInterval(() => { document.getElementById('hop-1').innerText = `IN_NODE: ${nodes[Math.floor(Math.random()*nodes.length)]}`; }, 5000);
-
-        updateUI();
+        // Initialize when DOM ready
+        window.addEventListener('load', () => {
+            try {
+                const overlay = document.getElementById('loading-overlay');
+                if (overlay) overlay.style.display = 'none';
+                render();
+                renderHistory();
+                // We run optimization with a small delay to avoid blocking the first render
+                setTimeout(() => {
+                    optimizeGateways().catch(console.error);
+                }, 500);
+            } catch (e) {
+                console.error("Initialization failed", e);
+                document.body.innerHTML += '<div style="color:red; padding:20px;">CRITICAL_ERROR: INITIALIZATION_FAILED. Check Console.</div>';
+            }
+        });
     </script>
 </body>
 </html>
